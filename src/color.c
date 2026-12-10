@@ -1,5 +1,3 @@
-#include <stdio.h>
-#include <stdint.h>
 #include "color.h"
 
 void write_color(FILE *out, Color pixel_color) {

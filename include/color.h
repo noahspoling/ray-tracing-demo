@@ -2,6 +2,7 @@
 #define COLOR_H
 
 #include <stdio.h>
+
 #include "vector_math.h"
 #include "assert.h"
 #include "except.h"

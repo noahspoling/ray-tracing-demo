@@ -1,10 +1,18 @@
 cmake_minimum_required(VERSION 3.27)
-project(hello_world C)
+project(application C)
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 include(FetchContent)
+
+# Link-time optimization for Release builds: lets the compiler inline the small
+# vector_math / shape functions across .c files, which the per-pixel loop relies on.
+include(CheckIPOSupported)
+check_ipo_supported(RESULT RT_IPO_SUPPORTED OUTPUT RT_IPO_OUTPUT LANGUAGES C)
+if(RT_IPO_SUPPORTED)
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+endif()
 
 # gramarye-libcore: use the local copy in lib/ if present,
 # otherwise fall back to cloning it from GitHub.
@@ -35,8 +43,29 @@ if(NOT WIN32)
     target_link_libraries(rt_core PUBLIC m)
 endif()
 
-add_executable(hello_world src/main.c)
-target_link_libraries(hello_world PRIVATE rt_core)
+add_executable(application src/main.c)
+target_link_libraries(application PRIVATE rt_core)
+
+# OpenMP renders the image rows on all cores. Without it the pragma in main.c is
+# ignored and the viewer still works, just single-threaded.
+find_package(OpenMP COMPONENTS C)
+if(OpenMP_C_FOUND)
+    # Pass the flag to the compiler driver for linking too (rather than linking
+    # OpenMP::OpenMP_C) so the MinGW build's -static picks the static libgomp
+    # instead of depending on libgomp-1.dll.
+    target_compile_options(application PRIVATE ${OpenMP_C_FLAGS})
+    target_link_options(application PRIVATE ${OpenMP_C_FLAGS})
+endif()
+
+# fenster (include/fenster.h) draws through the platform's native window API.
+if(WIN32)
+    target_link_libraries(application PRIVATE gdi32)
+elseif(APPLE)
+    target_link_libraries(application PRIVATE "-framework Cocoa")
+else()
+    find_package(X11 REQUIRED)
+    target_link_libraries(application PRIVATE X11::X11)
+endif()
 
 # Each examples/<name>.c becomes its own executable named <name>.
 file(GLOB EXAMPLE_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/examples/*.c")
