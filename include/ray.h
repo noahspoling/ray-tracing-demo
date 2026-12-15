@@ -10,4 +10,4 @@ typedef struct Ray {
 
 Vector3 Ray_at(Ray ray, double t);
 
-#endif //RAY_H
+#endif // RAY_H

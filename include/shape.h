@@ -18,7 +18,7 @@ typedef enum ShapeType {
 
 typedef struct Sphere {
     Vector3 center;
-    float radius;
+    float   radius;
 } Sphere;
 
 typedef struct Triangle {
@@ -33,11 +33,11 @@ typedef struct Shape {
 } Shape;
 
 static inline Shape Shape_sphere(Vector3 center, float radius) {
-    return (Shape){ .type = SHAPE_SPHERE, .as.sphere = { center, radius } };
+    return (Shape){.type = SHAPE_SPHERE, .as.sphere = {center, radius}};
 }
 
 // Nearest intersection of r with the sphere in (t_min, t_max); fills rec on a hit.
 bool Sphere_hit(const Sphere *sphere, Ray r, double t_min, double t_max, HitRecord *rec);
-bool Shape_hit(const Shape *shape, Ray r, double t_min, double t_max, HitRecord *rec);
+bool Shape_hit (const Shape *shape, Ray r, double t_min, double t_max, HitRecord *rec);
 
-#endif //SHAPE_H
+#endif // SHAPE_H

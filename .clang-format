@@ -1,0 +1,56 @@
+# Formatting rules modelled on src/camera.c.
+Language: Cpp
+BasedOnStyle: LLVM
+
+# 4-space indent, no tabs, opening brace on the same line.
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+BreakBeforeBraces: Attach
+
+# Wrap lines longer than 100 columns.
+ColumnLimit: 100
+
+# When a parameter or argument list does not fit on one line, put every
+# parameter on its own line, lined up under the first one after the `(`.
+BinPackParameters: false
+BinPackArguments: false
+AlignAfterOpenBracket: Align
+AllowAllParametersOfDeclarationOnNextLine: false
+AllowAllArgumentsOnNextLine: false
+PenaltyReturnTypeOnItsOwnLine: 1000
+
+# Line up variable names and `=` signs in a block, carrying the alignment
+# across blank lines and comment lines the way camera.c does.
+# AlignConsecutiveDeclarations also lines up function names in a run of
+# prototypes, so the return types in a header pad out to one column.
+AlignConsecutiveDeclarations:
+  Enabled: true
+  AcrossEmptyLines: true
+  AcrossComments: true
+AlignConsecutiveAssignments:
+  Enabled: true
+  AcrossEmptyLines: true
+  AcrossComments: true
+AlignConsecutiveMacros:
+  Enabled: true
+  AcrossEmptyLines: true
+  AcrossComments: true
+AlignTrailingComments: true
+AlignOperands: Align
+
+# `Camera *camera`, `(int)x`, `(Vector3){0.0, 0.0, 0.0}`
+PointerAlignment: Right
+SpaceAfterCStyleCast: false
+Cpp11BracedListStyle: true
+SpacesBeforeTrailingComments: 1
+
+# Bodies always go on their own lines.
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+
+# Leave #include order alone (order can matter in C headers).
+SortIncludes: Never
+MaxEmptyLinesToKeep: 2

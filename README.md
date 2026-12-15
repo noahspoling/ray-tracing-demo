@@ -43,3 +43,8 @@ cmake --build build_windows
 
 This produces `build_windows/application.exe`, a native Windows program that runs without WSL.
 OpenMP and the MinGW runtime are linked statically, so no extra DLLs need to ship with it.
+
+Uses clang formatter for style choices read the .clang-format file for more info
+```bash
+clang-format -i src/*.c include/*.h
+```

@@ -20,4 +20,4 @@ typedef Vector3 Color;
 // Components are x = red, y = green, z = blue, each in [0, 1].
 void write_color(FILE *out, Color pixel_color);
 
-#endif //COLOR_H
+#endif // COLOR_H
