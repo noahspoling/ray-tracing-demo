@@ -6,9 +6,9 @@ Step 2 does the one thing clang-format cannot: in each run of prototypes it
 pads the function names so every `(` sits in the same column, and shifts
 wrapped parameter lines to stay under their first parameter:
 
-    void  initialize          (Camera *camera);
-    Color some_longer_function(const HittableList *world,
-                               const Camera *camera);
+    void  initialize          (RT_Camera *camera);
+    RT_Color some_longer_function(const RT_HittableList *world,
+                               const RT_Camera *camera);
 
 Usage: python3 tools/format.py [files...]     (default: src/*.c include/*.h)
 """

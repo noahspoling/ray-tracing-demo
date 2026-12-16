@@ -43,6 +43,20 @@ if(NOT WIN32)
     target_link_libraries(rt_core PUBLIC m)
 endif()
 
+# fenster (include/fenster.h) is a single-header library. rt_core.h includes it,
+# so everyone gets declarations only (FENSTER_HEADER) and src/rt_fenster.c holds
+# the single copy of the implementation. It draws through the platform's native
+# window API, which every executable linking rt_core then needs.
+target_compile_definitions(rt_core PUBLIC FENSTER_HEADER)
+if(WIN32)
+    target_link_libraries(rt_core PUBLIC gdi32)
+elseif(APPLE)
+    target_link_libraries(rt_core PUBLIC "-framework Cocoa")
+else()
+    find_package(X11 REQUIRED)
+    target_link_libraries(rt_core PUBLIC X11::X11)
+endif()
+
 add_executable(application src/main.c)
 target_link_libraries(application PRIVATE rt_core)
 
@@ -55,16 +69,6 @@ if(OpenMP_C_FOUND)
     # instead of depending on libgomp-1.dll.
     target_compile_options(application PRIVATE ${OpenMP_C_FLAGS})
     target_link_options(application PRIVATE ${OpenMP_C_FLAGS})
-endif()
-
-# fenster (include/fenster.h) draws through the platform's native window API.
-if(WIN32)
-    target_link_libraries(application PRIVATE gdi32)
-elseif(APPLE)
-    target_link_libraries(application PRIVATE "-framework Cocoa")
-else()
-    find_package(X11 REQUIRED)
-    target_link_libraries(application PRIVATE X11::X11)
 endif()
 
 # Each examples/<name>.c becomes its own executable named <name>.

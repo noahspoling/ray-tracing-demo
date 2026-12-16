@@ -1,2 +1,3 @@
 # Third-party single-header library; keep upstream formatting.
 include/fenster.h
+include/macro.h

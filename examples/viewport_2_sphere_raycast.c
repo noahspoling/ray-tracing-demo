@@ -5,15 +5,15 @@
 
 
 
-static Color ray_color(Ray r, const HittableList *world) {
-    HitRecord rec;
-    if (HittableList_hit(world, r, 0.0, RT_INFINITY, &rec)) {
+static RT_Color ray_color(RT_Ray r, const RT_HittableList *world) {
+    RT_HitRecord rec;
+    if (RT_HittableList_hit(world, r, 0.0, RT_INFINITY, &rec)) {
         // 0.5 * (normal + 1): map the normal's [-1, 1] components into [0, 1]
-        return Vector3Scale(Vector3Add(rec.normal, (Color){ 1.0f, 1.0f, 1.0f }), 0.5f);
+        return Vector3Scale(Vector3Add(rec.normal, (RT_Color){ 1.0f, 1.0f, 1.0f }), 0.5f);
     }
     Vector3 unit_direction = Vector3Normalize(r.direction);
     float a = 0.5f * (unit_direction.y + 1.0f);
-    return Vector3Lerp((Color){ 1.0f, 1.0f, 1.0f }, (Color){ 0.5f, 0.7f, 1.0f }, a);
+    return Vector3Lerp((RT_Color){ 1.0f, 1.0f, 1.0f }, (RT_Color){ 0.5f, 0.7f, 1.0f }, a);
 }
 
 int main(void) {
@@ -26,11 +26,11 @@ int main(void) {
     image_height = (image_height < 1) ? 1: image_height;
 
     //World
-    HittableList world = HittableList_new(8);
-    HittableList_add(&world, Shape_sphere((Vector3){ 0, 0, -1 }, 0.5f));
-    HittableList_add(&world, Shape_sphere((Vector3){ 0, -100.5f, -1 }, 100));
+    RT_HittableList world = RT_HittableList_new(8);
+    RT_HittableList_add(&world, RT_Shape_sphere((Vector3){ 0, 0, -1 }, 0.5f));
+    RT_HittableList_add(&world, RT_Shape_sphere((Vector3){ 0, -100.5f, -1 }, 100));
 
-    // Camera
+    // RT_Camera
     float focal_length = 1.0f;
     float viewport_height = 2.0f;
     float viewport_width = viewport_height * ((double)image_width/image_height);
@@ -65,15 +65,15 @@ int main(void) {
             pixel_center = Vector3Add(pixel_center, Vector3Scale(pixel_delta_v, (float)j));
             Vector3 ray_direction = Vector3Subtract(pixel_center, camera_center);
 
-            Ray r = { .origin = camera_center, .direction = ray_direction };
+            RT_Ray r = { .origin = camera_center, .direction = ray_direction };
 
-            Color color = ray_color(r, &world);
+            RT_Color color = ray_color(r, &world);
             write_color(out, color);
         }
     }
 
     fprintf(stderr, "\rDone.                 \n");
 
-    HittableList_free(&world);
+    RT_HittableList_free(&world);
     return 0;
 }

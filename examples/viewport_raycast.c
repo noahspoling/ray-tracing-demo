@@ -6,13 +6,13 @@
 #include "str.h"
 
 #include "vector_math.h"
-#include "color.h"
-#include "ray.h"
+#include "rt_color.h"
+#include "rt_ray.h"
 
-Color ray_color(Ray r) {
+RT_Color ray_color(RT_Ray r) {
     Vector3 unit_direction = Vector3Normalize(r.direction);
     float a = 0.5f * (unit_direction.y + 1.0f);
-    return Vector3Lerp((Color){ 1.0f, 1.0f, 1.0f }, (Color){ 0.5f, 0.7f, 1.0f }, a);
+    return Vector3Lerp((RT_Color){ 1.0f, 1.0f, 1.0f }, (RT_Color){ 0.5f, 0.7f, 1.0f }, a);
 }
 
 int main(void) {
@@ -24,7 +24,7 @@ int main(void) {
     int image_height = (int)(image_width / aspect_ratio);
     image_height = (image_height < 1) ? 1: image_height;
 
-    // Camera
+    // RT_Camera
 
     float focal_length = 1.0f;
     float viewport_height = 2.0f;
@@ -60,11 +60,11 @@ int main(void) {
             pixel_center = Vector3Add(pixel_center, Vector3Scale(pixel_delta_v, (float)j));
             Vector3 ray_direction = Vector3Subtract(pixel_center, camera_center);
 
-            Ray r;
+            RT_Ray r;
             r.origin = camera_center;
             r.direction = ray_direction;
 
-            Color color = ray_color(r);
+            RT_Color color = ray_color(r);
             write_color(out, color);
         }
     }

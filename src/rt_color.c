@@ -1,6 +1,6 @@
-#include "color.h"
+#include "rt_color.h"
 
-void write_color(FILE *out, Color pixel_color) {
+void write_color(FILE *out, RT_Color pixel_color) {
     float r     = pixel_color.x;
     float g     = pixel_color.y;
     float b     = pixel_color.z;

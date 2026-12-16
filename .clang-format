@@ -39,7 +39,7 @@ AlignConsecutiveMacros:
 AlignTrailingComments: true
 AlignOperands: Align
 
-# `Camera *camera`, `(int)x`, `(Vector3){0.0, 0.0, 0.0}`
+# `RT_Camera *camera`, `(int)x`, `(Vector3){0.0, 0.0, 0.0}`
 PointerAlignment: Right
 SpaceAfterCStyleCast: false
 Cpp11BracedListStyle: true

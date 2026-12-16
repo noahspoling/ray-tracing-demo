@@ -5,7 +5,7 @@
 #include "str.h"
 
 #include "vector_math.h"
-#include "color.h"
+#include "rt_color.h"
 
 int main(void) {
     //Image
@@ -24,7 +24,7 @@ int main(void) {
             float r = (float)i / (image_width - 1);
             float g = (float)j / (image_height - 1);
             float b = 0.0;
-            Color color = { r, g, b };
+            RT_Color color = { r, g, b };
             write_color(out, color);
 
 
