@@ -2,97 +2,53 @@
 //   W/A/S/D          move forward / left / back / right
 //   hold left mouse  drag to look around
 //   Esc              quit
+//
+// The camera owns the viewport maths and the render loop (rt_camera.c); main
+// only builds the world, configures the camera and runs the window.
 
 #include "fenster.h" // first: it sets _DEFAULT_SOURCE before any system header
 #include "rt_core.h"
 
-enum { IMAGE_WIDTH = 1600, IMAGE_HEIGHT = 900 };
+#ifdef RT_WEBGPU
+#include "rt_gpu.h"
+#endif
 
-#define MOVE_SPEED       2.0f   // world units per second
-#define LOOK_SENSITIVITY 0.005f // radians per pixel of mouse drag
-#define PITCH_LIMIT      1.55f  // just short of straight up/down
-#define FRAME_MS         16     // ~30 fps cap
+enum { IMAGE_WIDTH = 1600, IMAGE_HEIGHT = 900 };
 
 static uint32_t framebuffer[IMAGE_WIDTH * IMAGE_HEIGHT];
 
-// Pack a [0, 1] color into fenster's 0xRRGGBB pixel format.
-static uint32_t pack_color(RT_Color c) {
-    uint32_t r = (uint32_t)(255.999f * Clamp(c.x, 0.0f, 1.0f));
-    uint32_t g = (uint32_t)(255.999f * Clamp(c.y, 0.0f, 1.0f));
-    uint32_t b = (uint32_t)(255.999f * Clamp(c.z, 0.0f, 1.0f));
-    return (r << 16) | (g << 8) | b;
-}
-
-static RT_Color ray_color(RT_Ray r, const RT_HittableList *world) {
-    RT_HitRecord rec;
-    if (RT_HittableList_hit(world, r, 0.0, RT_INFINITY, &rec)) {
-        // 0.5 * (normal + 1): map the normal's [-1, 1] components into [0, 1]
-        return Vector3Scale(Vector3Add(rec.normal, (RT_Color){1.0f, 1.0f, 1.0f}), 0.5f);
-    }
-    Vector3 unit_direction = Vector3Normalize(r.direction);
-    float   a              = 0.5f * (unit_direction.y + 1.0f);
-    return Vector3Lerp((RT_Color){1.0f, 1.0f, 1.0f}, (RT_Color){0.5f, 0.7f, 1.0f}, a);
-}
-
-static void render(const RT_Camera *cam, const RT_HittableList *world) {
-    const float focal_length    = 1.0f;
-    const float viewport_height = 2.0f;
-    const float viewport_width  = viewport_height * ((float)IMAGE_WIDTH / IMAGE_HEIGHT);
-
-    // RT_Camera basis: the viewport is built from these instead of the fixed world axes.
-    Vector3     forward         = Camera_forward(cam);
-    Vector3     right         = Vector3Normalize(Vector3CrossProduct(forward, (Vector3){0, 1, 0}));
-    Vector3     up            = Vector3CrossProduct(right, forward);
-
-    // Viewport edges
-    Vector3     viewport_u    = Vector3Scale(right, viewport_width);
-    Vector3     viewport_v    = Vector3Scale(up, -viewport_height);
-
-    // Pixel delta vectors
-    Vector3     pixel_delta_u = Vector3Scale(viewport_u, 1.0f / IMAGE_WIDTH);
-    Vector3     pixel_delta_v = Vector3Scale(viewport_v, 1.0f / IMAGE_HEIGHT);
-
-    // Location of upper left pixel
-    Vector3     viewport_upper_left = Vector3Add(cam->center, Vector3Scale(forward, focal_length));
-    viewport_upper_left = Vector3Subtract(viewport_upper_left, Vector3Scale(viewport_u, 0.5f));
-    viewport_upper_left = Vector3Subtract(viewport_upper_left, Vector3Scale(viewport_v, 0.5f));
-    Vector3 pixel00_loc = Vector3Add(viewport_upper_left,
-                                     Vector3Scale(Vector3Add(pixel_delta_u, pixel_delta_v), 0.5f));
-
-// Rows are independent (each writes its own slice of the framebuffer and only
-// reads the world), so they can be rendered in parallel.
-#pragma omp parallel for schedule(                                                                 \
-        dynamic,                                                                                   \
-            16) // might replace with threads since this is compiler driven
-    for (int j = 0; j < IMAGE_HEIGHT; j++) {
-        Vector3 row_start = Vector3Add(pixel00_loc, Vector3Scale(pixel_delta_v, (float)j));
-        for (int i = 0; i < IMAGE_WIDTH; i++) {
-            Vector3 pixel_center = Vector3Add(row_start, Vector3Scale(pixel_delta_u, (float)i));
-
-            RT_Ray  r;
-            r.origin                         = cam->center;
-            r.direction                      = Vector3Subtract(pixel_center, cam->center);
-
-            framebuffer[j * IMAGE_WIDTH + i] = pack_color(ray_color(r, world));
-        }
-    }
-}
-
-int main(void) {
+int             main(void) {
     struct fenster f = {
-        .title  = "ray tracer",
-        .width  = IMAGE_WIDTH,
-        .height = IMAGE_HEIGHT,
-        .buf    = framebuffer,
+                    .title  = "ray tracer",
+                    .width  = IMAGE_WIDTH,
+                    .height = IMAGE_HEIGHT,
+                    .buf    = framebuffer,
+#ifdef RT_WEBGPU
+        .no_blit = 1, // WebGPU draws the window; cleared below if it is unavailable
+#endif
     };
 
     RT_HittableList world = RT_HittableList_new(8);
     RT_HittableList_add(&world, RT_Shape_sphere((Vector3){0, 0, -1}, 0.5f));
     RT_HittableList_add(&world, RT_Shape_sphere((Vector3){0, -1000.5f, -1}, 1000));
-    RT_Camera cam = {.center = {0, 0, 0}, .yaw = 0.0f, .pitch = 0.0f};
+
+    RT_Camera cam = {
+        .aspect_ratio = (double)IMAGE_WIDTH / IMAGE_HEIGHT,
+        .image_width  = IMAGE_WIDTH,
+    };
 
     if (fenster_open(&f) != 0)
         return 1;
+
+#ifdef RT_WEBGPU
+    RT_Gpu *gpu = RT_Gpu_open(&f);
+    if (gpu) {
+        printf("presenting with WebGPU on: %s\n", RT_Gpu_adapter_name(gpu));
+    } else {
+        printf("WebGPU unavailable, presenting with fenster\n");
+        f.no_blit = 0;
+    }
+#endif
 
     int     last_x = 0, last_y = 0;
     bool    dragging  = false;
@@ -104,13 +60,22 @@ int main(void) {
         last_time   = now;
 
         Camera_update(&cam, &f, dt, &last_x, &last_y, &dragging);
-        render(&cam, &world);
+        Camera_render_framebuffer(&cam, &f, &world);
+
+#ifdef RT_WEBGPU
+        if (gpu)
+            RT_Gpu_present(gpu, framebuffer, IMAGE_WIDTH, IMAGE_HEIGHT);
+#endif
 
         int64_t frame_ms = fenster_time() - now;
         if (frame_ms < FRAME_MS)
             fenster_sleep(FRAME_MS - frame_ms);
     }
 
+#ifdef RT_WEBGPU
+    RT_Gpu_close(gpu);
+#endif
+    RT_HittableList_free(&world);
     fenster_close(&f);
     return 0;
 }

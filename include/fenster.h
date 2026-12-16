@@ -34,6 +34,8 @@ struct fenster {
   int x;
   int y;
   int mouse;
+  int no_blit; /* local addition: non-zero stops fenster copying buf to the
+                  window, so something else (rt_gpu) can draw to it instead */
 #if defined(__APPLE__)
   id wnd;
 #elif defined(_WIN32)
@@ -183,6 +185,10 @@ static LRESULT CALLBACK fenster_wndproc(HWND hwnd, UINT msg, WPARAM wParam,
   struct fenster *f = (struct fenster *)GetWindowLongPtr(hwnd, GWLP_USERDATA);
   switch (msg) {
   case WM_PAINT: {
+    if (f->no_blit) {
+      ValidateRect(hwnd, NULL);
+      break;
+    }
     PAINTSTRUCT ps;
     HDC hdc = BeginPaint(hwnd, &ps);
     HDC memdc = CreateCompatibleDC(hdc);
@@ -258,7 +264,8 @@ FENSTER_API int fenster_loop(struct fenster *f) {
     TranslateMessage(&msg);
     DispatchMessage(&msg);
   }
-  InvalidateRect(f->hwnd, NULL, TRUE);
+  if (!f->no_blit)
+    InvalidateRect(f->hwnd, NULL, TRUE);
   return 0;
 }
 #else
@@ -285,7 +292,8 @@ FENSTER_API int fenster_open(struct fenster *f) {
 FENSTER_API void fenster_close(struct fenster *f) { XCloseDisplay(f->dpy); }
 FENSTER_API int fenster_loop(struct fenster *f) {
   XEvent ev;
-  XPutImage(f->dpy, f->w, f->gc, f->img, 0, 0, 0, 0, f->width, f->height);
+  if (!f->no_blit)
+    XPutImage(f->dpy, f->w, f->gc, f->img, 0, 0, 0, 0, f->width, f->height);
   XFlush(f->dpy);
   while (XPending(f->dpy)) {
     XNextEvent(f->dpy, &ev);

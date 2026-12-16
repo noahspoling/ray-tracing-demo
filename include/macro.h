@@ -4,6 +4,11 @@
 /* Collection of macros */
 
 // Memory macros
+
+#define KB(n)   ((n) * 1024)
+#define MB(n)   ((n) * 1024 * 1024)
+#define GB(n)   ((n) * 1024 * 1024 * 1024)
+
 // Defer is a common feature in newer languages that C is still being proposed for newer versions
 #define DEFER_CAT_(a, b) a##b
 #define DEFER_CAT(a, b)  DEFER_CAT_(a, b)

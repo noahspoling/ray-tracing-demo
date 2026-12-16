@@ -1,35 +1,48 @@
 #include "rt_camera.h"
 #include "rt_core.h"
 
-void Camera_initialize(RT_Camera *camera) {
-    camera->aspect_ratio = 1.0;
-    if (!camera->image_width) {
-        camera->image_width = 100;
-    }
-    if (!camera->aspect_ratio) {
-    }
-    camera->image_height    = (int)((double)camera->image_width / camera->aspect_ratio);
-    camera->image_height    = (camera->image_height < 1) ? 1 : camera->image_height;
-    camera->center          = (Vector3){0.0, 0.0, 0.0};
+// Pack a [0, 1] color into fenster's 0xRRGGBB pixel format.
+static uint32_t pack_color(RT_Color c) {
+    uint32_t r = (uint32_t)(255.999f * Clamp(c.x, 0.0f, 1.0f));
+    uint32_t g = (uint32_t)(255.999f * Clamp(c.y, 0.0f, 1.0f));
+    uint32_t b = (uint32_t)(255.999f * Clamp(c.z, 0.0f, 1.0f));
+    return (r << 16) | (g << 8) | b;
+}
 
+void Camera_initialize(RT_Camera *camera) {
+    // The book's defaults, applied to anything the caller left at zero.
+    if (camera->aspect_ratio <= 0.0)
+        camera->aspect_ratio = 1.0;
+    if (camera->image_width <= 0)
+        camera->image_width = 100;
+
+    camera->image_height        = (int)((double)camera->image_width / camera->aspect_ratio);
+    camera->image_height        = (camera->image_height < 1) ? 1 : camera->image_height;
 
     // Viewport dimensions
-    double  focal_length    = 1.0;
-    double  viewport_height = 2.0;
-    double  viewport_width = viewport_height * ((double)camera->image_width / camera->image_height);
+    const float focal_length    = 1.0f;
+    const float viewport_height = 2.0f;
+    const float viewport_width =
+        viewport_height * ((float)camera->image_width / camera->image_height);
+
+    // Camera basis from yaw and pitch. With both at zero this is the book's fixed
+    // camera: looking down -Z with +X to the right and +Y up.
+    Vector3 forward       = Camera_forward(camera);
+    Vector3 right         = Vector3Normalize(Vector3CrossProduct(forward, (Vector3){0, 1, 0}));
+    Vector3 up            = Vector3CrossProduct(right, forward);
 
     // Calculate the viewport edges
-    Vector3 viewport_u     = (Vector3){viewport_width, 0, 0};
-    Vector3 viewport_v     = (Vector3){0, -viewport_height, 0};
+    Vector3 viewport_u    = Vector3Scale(right, viewport_width);
+    Vector3 viewport_v    = Vector3Scale(up, -viewport_height);
 
-    // Calculate the horizontal and vertical dlta vectors from pixel to pixel.
-    camera->pixel_delta_u  = Vector3Scale(viewport_u, 1.0f / camera->image_width);
-    camera->pixel_delta_v  = Vector3Scale(viewport_v, 1.0f / camera->image_height);
+    // Calculate the horizontal and vertical delta vectors from pixel to pixel.
+    camera->pixel_delta_u = Vector3Scale(viewport_u, 1.0f / camera->image_width);
+    camera->pixel_delta_v = Vector3Scale(viewport_v, 1.0f / camera->image_height);
 
     // Find upper left pixel
-    // center - Vector3(0,0,focal_length) - viewport_u/2 - viewport_v/2
+    // center + forward * focal_length - viewport_u/2 - viewport_v/2
     Vector3 viewport_upper_left =
-        Vector3Subtract(Vector3Subtract(camera->center, (Vector3){0, 0, focal_length}),
+        Vector3Subtract(Vector3Add(camera->center, Vector3Scale(forward, focal_length)),
                         Vector3Add(Vector3Scale(viewport_u, 0.5f), Vector3Scale(viewport_v, 0.5f)));
 
     // Pixel 0,0 sits half a pixel in from the viewport's upper left corner
@@ -84,18 +97,55 @@ void Camera_update(RT_Camera            *camera,
     }
 }
 
+// The ray through the centre of pixel (i, j).
+static RT_Ray pixel_ray(const RT_Camera *camera, int i, int j) {
+    Vector3 pixel_center = Vector3Add(camera->pixel00_loc,
+                                      Vector3Add(Vector3Scale(camera->pixel_delta_u, (float)i),
+                                                 Vector3Scale(camera->pixel_delta_v, (float)j)));
+    RT_Ray  r;
+    r.origin    = camera->center;
+    r.direction = Vector3Subtract(pixel_center, camera->center);
+    return r;
+}
+
 void Camera_render_ppm(const RT_HittableList *world, RT_Camera *camera, FILE *out, FILE *log) {
     Camera_initialize(camera);
+
     fprintf(out, "P3\n%d %d\n255\n", camera->image_width, camera->image_height);
 
     for (int j = 0; j < camera->image_height; j++) {
-        fprintf(log, "\rScanlines remaining: ");
+        if (log) {
+            fprintf(log, "\rScanlines remaining: %d ", camera->image_height - j);
+            fflush(log);
+        }
+        for (int i = 0; i < camera->image_width; i++)
+            write_color(out, Camera_ray_color(pixel_ray(camera, i, j), world));
     }
+
+    if (log)
+        fprintf(log, "\rDone.                 \n");
 }
 
 void Camera_render_framebuffer(RT_Camera             *camera,
                                const struct fenster  *fenster,
                                const RT_HittableList *world) {
+    Camera_initialize(camera);
+
+    // The camera's image and the window's buffer are normally the same size; if
+    // they are not, draw the part that fits in both.
+    const int width = camera->image_width < fenster->width ? camera->image_width : fenster->width;
+    const int height =
+        camera->image_height < fenster->height ? camera->image_height : fenster->height;
+
+// Rows are independent (each writes its own slice of the framebuffer and only
+// reads the world), so they can be rendered in parallel.
+#pragma omp parallel for schedule(dynamic, 16)
+    for (int j = 0; j < height; j++) {
+        for (int i = 0; i < width; i++) {
+            RT_Color color                       = Camera_ray_color(pixel_ray(camera, i, j), world);
+            fenster->buf[j * fenster->width + i] = pack_color(color);
+        }
+    }
 }
 
 RT_Color Camera_ray_color(RT_Ray r, const RT_HittableList *world) {
